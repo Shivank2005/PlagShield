@@ -1,0 +1,5 @@
+The history of computing is longer than the history of computing hardware and modern computing technology and includes the history of methods intended for pen and paper or for chalk and slate, with or without the aid of tables. 
+
+This file is a completely standard text file meant to ensure that the PlagShield upload controller properly filters out or ignores unsupported extensions without causing a fatal backend crash or infinite loop.
+
+If the system processes this, the semantic engine should find absolutely zero correlation to any Java sorting arrays.

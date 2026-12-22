@@ -204,7 +204,7 @@ Once all services are running, verify each endpoint:
 1. Open `http://localhost:5173/` and navigate to **Login / Register** (`/login`).
 2. Create an account (credentials are stored in MongoDB with BCrypt hashing and authenticated via JWT).
 3. Go to **New Analysis** (`/analysis/new`).
-4. Upload sample code files (for a quick test, select the files inside the `test_files/` or `test_files_2/` folder, or a `.zip` archive of submissions).
+4. Upload sample code files (for a quick test, select the files inside the `DataSets/` folder — `Dataset 1`, `Dataset 2`, or `Dataset 3` — or a `.zip` archive of submissions).
 5. Click **Start Analysis** and wait for the batch status to change from `PROCESSING` to `COMPLETED`.
 6. Explore the results across:
    - **Results & Heatmap** (`/analyses/<id>/results`)

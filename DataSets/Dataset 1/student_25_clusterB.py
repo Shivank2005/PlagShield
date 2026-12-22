@@ -1,0 +1,15 @@
+
+class Solution:
+    def maxArea(self, height: list[int]) -> int:
+        l = 0
+        end = len(height) - 1
+        maxArea = 0
+        while l < end:
+            dist = end - l
+            h = min(height[l], height[end])
+            maxArea = max(maxArea, dist * h)
+            if height[l] < height[end]:
+                l += 1
+            else:
+                end -= 1
+        return maxArea

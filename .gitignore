@@ -64,5 +64,6 @@ scratch/
 test_files/
 test_files_2/
 leetcode_test_dataset/
+generate_leetcode_tests.py
 JPlag/
 *.ps1
