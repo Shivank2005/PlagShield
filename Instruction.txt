@@ -26,8 +26,8 @@ Install the following tools and verify them in your terminal before starting:
 | **Git** | Any recent version | `git --version` |
 | **Java JDK** | **Java 17** (LTS) | `java -version` |
 | **Apache Maven** | **3.9+** | `mvn -version` |
-| **Python** | **3.10+** (with `pip` & `venv`) | `python --version` |
-| **Node.js & npm** | **Node.js 20+** | `node -v` and `npm -v` |
+| **Python** | **3.10–3.13** (with `pip` & `venv`) | `python --version` |
+| **Node.js & npm** | **Node.js 20.19+ (or 22.12+)** | `node -v` and `npm -v` |
 | **MongoDB** | Local MongoDB Server (6.0+) **or** MongoDB Atlas URI | `mongosh --version` (if local) |
 
 > **Hardware Note:** First startup of the AI service downloads `microsoft/codebert-base` (~500 MB) from Hugging Face. Ensure an active internet connection and at least **4 GB free RAM** (8 GB recommended). If offline, the service automatically falls back to deterministic trigram hash embeddings.
@@ -141,11 +141,9 @@ cd ..
 
 Make sure **MongoDB is running** (if using local MongoDB on port `27017`) or **`MONGO_URI` is exported** (if using MongoDB Atlas).
 
-### Option A: Manual Startup (Recommended — Works on Any Machine)
+Open **three separate terminals** from the project root:
 
-Open **three separate terminals** from the repository root:
-
-#### Terminal 1 — Start AI / ML Service (Port `8090`)
+### Terminal 1 — Start AI / ML Service (Port `8090`)
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -155,7 +153,7 @@ python app.py
 
 Wait until you see Uvicorn running on `http://0.0.0.0:8090`.
 
-#### Terminal 2 — Start Spring Boot Backend (Port `8082`)
+### Terminal 2 — Start Spring Boot Backend (Port `8082`)
 
 ```powershell
 cd backend
@@ -166,7 +164,7 @@ mvn -DskipTests spring-boot:run
 
 Wait until you see `Started PlagShieldApplication` on port `8082`.
 
-#### Terminal 3 — Start React Frontend (Port `5173`)
+### Terminal 3 — Start React Frontend (Port `5173`)
 
 ```powershell
 cd frontend
@@ -174,25 +172,6 @@ npm run dev
 ```
 
 Wait until Vite prints `Local: http://localhost:5173/`.
-
----
-
-### Option B: One-Click PowerShell Script (Windows)
-
-You can launch all three services at once using `start-all.ps1`:
-
-```powershell
-.\start-all.ps1
-```
-
-> **Important before running `start-all.ps1` or `restart-backend.ps1`:**  
-> Both scripts currently reference a local Maven executable path (`C:\Users\shiva\maven\maven-3.9.15\bin\mvn.cmd`). If Maven is installed at a different location or available on your system `PATH`, update that command in `start-all.ps1` (and `restart-backend.ps1`) to `mvn` or your local `mvn.cmd` path.
-
-To restart only the Spring Boot backend without stopping the frontend or CodeBERT service:
-
-```powershell
-.\restart-backend.ps1
-```
 
 ---
 
@@ -240,9 +219,9 @@ Once all services are running, verify each endpoint:
 
 | Issue | Cause & Fix |
 | :--- | :--- |
-| **`ModuleNotFoundError` in `codebert-service`** | Activate `.venv` and install missing packages: `pip install python-dotenv scikit-learn groq joblib`. |
+| **`ModuleNotFoundError` in `codebert-service`** | Activate `.venv` and run `pip install -r codebert-service/requirements.txt`. |
 | **MongoDB connection refused on `:27017`** | Start the local MongoDB service (`net start MongoDB` on Windows) or set a valid `MONGO_URI` for MongoDB Atlas. |
-| **Port `8082`, `8090`, or `5173` already in use** | Stop the existing process using that port, or run `start-all.ps1` which cleans up stale listeners automatically. |
+| **Port `8082`, `8090`, or `5173` already in use** | Stop the existing process listening on that port before starting the service again. |
 | **Backend fails with `Unsupported class file major version` or Maven Java error** | Verify `java -version` is **Java 17** and set `$env:JAVA_HOME` to your JDK 17 installation directory. |
 | **Vite `EPERM` lock error on Windows** | Delete `frontend/node_modules/.vite` and re-run `npm run dev`. |
 | **Batch finishes as `COMPLETED_WITH_WARNINGS`** | The Spring backend could not reach `http://localhost:8090`; it completed using local token + structural analysis. Start `codebert-service` and re-run. |

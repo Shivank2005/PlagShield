@@ -171,8 +171,8 @@ Make sure the following tools are installed on your system:
 - Git
 - Java 17 (JDK)
 - Apache Maven 3.9+
-- Python 3.10 or newer
-- Node.js 20 or newer (npm included)
+- Python 3.10–3.13
+- Node.js 20.19+ or 22.12+ (npm included)
 - MongoDB (Local Server on port `27017` or MongoDB Atlas)
 
 ---
@@ -219,40 +219,21 @@ cd ..
 
 ---
 
-## 5. Start the Full Application Stack
+## 5. Start the Application (3 Terminals)
+
+Make sure MongoDB is running on port `27017` (or `MONGO_URI` is set), then start each service in its own terminal from the project root:
+
+### Terminal 1 — CodeBERT / ML Service (Port `8090`)
 
 ```powershell
-.\start-all.ps1
-```
-
-This starts:
-
-- CodeBERT / ML Service → Port `8090`
-- Spring Boot Backend API → Port `8082`
-- React Frontend → Port `5173`
-
-Open in browser:
-
-```text
-http://localhost:5173/
-```
-
----
-
-# Manual Start (Alternative)
-
-If you prefer running services separately:
-
-## Terminal 1 — CodeBERT / ML Service
-
-```bash
+.\.venv\Scripts\Activate.ps1
 cd codebert-service
 python app.py
 ```
 
 ---
 
-## Terminal 2 — Spring Boot Backend API
+### Terminal 2 — Spring Boot Backend API (Port `8082`)
 
 ```bash
 cd backend
@@ -261,11 +242,17 @@ mvn -DskipTests spring-boot:run
 
 ---
 
-## Terminal 3 — React Frontend
+### Terminal 3 — React Frontend (Port `5173`)
 
 ```bash
 cd frontend
 npm run dev
+```
+
+Open in browser:
+
+```text
+http://localhost:5173/
 ```
 
 ---
