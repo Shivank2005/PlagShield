@@ -1,4 +1,4 @@
-﻿# === Java / Maven ===
+# === Java / Maven ===
 backend/target/
 *.class
 *.jar
@@ -64,4 +64,5 @@ scratch/
 test_files/
 test_files_2/
 leetcode_test_dataset/
+JPlag/
 *.ps1
