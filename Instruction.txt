@@ -51,8 +51,8 @@ spring.data.mongodb.uri=${MONGO_URI:mongodb://localhost:27017/plagshield}
 
 # File Storage
 file.upload-dir=storage
-spring.servlet.multipart.max-file-size=10MB
-spring.servlet.multipart.max-request-size=10MB
+spring.servlet.multipart.max-file-size=50MB
+spring.servlet.multipart.max-request-size=50MB
 ```
 
 - **Local MongoDB:** Start the MongoDB service on port `27017`. No extra env variable is needed—it defaults to `mongodb://localhost:27017/plagshield`.

@@ -30,7 +30,7 @@ public class PreFilterService {
     public Set<String> calculateBoilerplate(Collection<Set<String>> allDocuments) {
         Set<String> boilerplate = new HashSet<>();
         int totalDocs = allDocuments.size();
-        if (totalDocs < 2) return boilerplate;
+        if (totalDocs < 3) return boilerplate;
         
         // Adaptive threshold: larger batches need stricter thresholds.
         // e.g. 5 docs -> 80% (4 docs). 50 docs -> 65% (32 docs).
