@@ -1,0 +1,250 @@
+# PlagShield — Setup, Configuration & Execution Guide
+
+This guide provides the complete step-by-step instructions to install prerequisites, configure environment variables, start all three services, and run your first plagiarism analysis in **PlagShield**.
+
+---
+
+## 1. Service Overview & Ports
+
+PlagShield runs as three coordinated services backed by MongoDB:
+
+| Service | Technology | Directory | Default Port |
+| :--- | :--- | :--- | :--- |
+| **Frontend Dashboard** | React 19 + Vite + Tailwind CSS | `frontend/` | `5173` |
+| **Backend API** | Java 17 + Spring Boot 3.2.4 | `backend/` | `8082` |
+| **AI / ML Service** | Python + FastAPI + CodeBERT + Scikit-learn | `codebert-service/` | `8090` |
+| **Database** | MongoDB (Local or Atlas) | — | `27017` |
+
+---
+
+## 2. Required Tools & Prerequisites
+
+Install the following tools and verify them in your terminal before starting:
+
+| Tool | Required Version | Verification Command |
+| :--- | :--- | :--- |
+| **Git** | Any recent version | `git --version` |
+| **Java JDK** | **Java 17** (LTS) | `java -version` |
+| **Apache Maven** | **3.9+** | `mvn -version` |
+| **Python** | **3.10+** (with `pip` & `venv`) | `python --version` |
+| **Node.js & npm** | **Node.js 20+** | `node -v` and `npm -v` |
+| **MongoDB** | Local MongoDB Server (6.0+) **or** MongoDB Atlas URI | `mongosh --version` (if local) |
+
+> **Hardware Note:** First startup of the AI service downloads `microsoft/codebert-base` (~500 MB) from Hugging Face. Ensure an active internet connection and at least **4 GB free RAM** (8 GB recommended). If offline, the service automatically falls back to deterministic trigram hash embeddings.
+
+---
+
+## 3. Configuration Details
+
+Configure the following files before launching the application.
+
+### A. Database Configuration (MongoDB)
+
+The Spring Boot backend reads MongoDB settings from `backend/src/main/resources/application.properties`:
+
+```properties
+spring.application.name=plagshield-backend
+server.port=8082
+
+# Database Configuration (MongoDB Atlas / Local)
+spring.data.mongodb.uri=${MONGO_URI:mongodb://localhost:27017/plagshield}
+
+# File Storage
+file.upload-dir=storage
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=10MB
+```
+
+- **Local MongoDB:** Start the MongoDB service on port `27017`. No extra env variable is needed—it defaults to `mongodb://localhost:27017/plagshield`.
+- **MongoDB Atlas (Cloud):** Set the `MONGO_URI` environment variable in your shell or root `.env` file:
+  ```env
+  MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/plagshield?retryWrites=true&w=majority
+  ```
+
+### B. Frontend Configuration (`frontend/.env`)
+
+Create or verify `frontend/.env`:
+
+```env
+VITE_API_BASE=http://localhost:8082
+VITE_CODEBERT_API=http://localhost:8090
+```
+
+### C. AI / ML Service Configuration (`codebert-service/.env`)
+
+Create `codebert-service/.env` if you want to enable LLM-powered cross-language translation explanations (powered by Groq):
+
+```env
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+> **Optional:** If `GROQ_API_KEY` is omitted, all core features (CodeBERT embeddings, Random Forest risk scoring, token/structural analysis, clustering, heatmaps, graphs, and code diffs) still work normally—only the on-demand LLM translation explanation button is disabled.
+
+### D. Language Rules & Keyword Customization (Optional)
+
+Supported extensions, comment/string stripping rules, and language keywords are configured in:
+- `backend/src/main/resources/language-rules.json`
+- `backend/src/main/resources/keywords.json`
+
+---
+
+## 4. Step-by-Step Installation
+
+### Step 1: Clone the Repository
+
+```powershell
+git clone https://github.com/Shivank2005/PlagShield.git
+cd PlagShield
+```
+
+### Step 2: Set Up the Python AI / ML Service (`codebert-service`)
+
+Create and activate a virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+> If PowerShell blocks script execution, run:
+> ```powershell
+> Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+> ```
+
+Install the Python dependencies:
+
+```powershell
+pip install -r codebert-service/requirements.txt
+```
+
+### Step 3: Install Frontend Dependencies (`frontend`)
+
+```powershell
+cd frontend
+npm install
+cd ..
+```
+
+### Step 4: Verify Backend Maven Dependencies (`backend`)
+
+Ensure `JAVA_HOME` points to JDK 17, then pre-compile the Spring Boot project:
+
+```powershell
+cd backend
+mvn -DskipTests compile
+cd ..
+```
+
+---
+
+## 5. Step-by-Step Execution
+
+Make sure **MongoDB is running** (if using local MongoDB on port `27017`) or **`MONGO_URI` is exported** (if using MongoDB Atlas).
+
+### Option A: Manual Startup (Recommended — Works on Any Machine)
+
+Open **three separate terminals** from the repository root:
+
+#### Terminal 1 — Start AI / ML Service (Port `8090`)
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+cd codebert-service
+python app.py
+```
+
+Wait until you see Uvicorn running on `http://0.0.0.0:8090`.
+
+#### Terminal 2 — Start Spring Boot Backend (Port `8082`)
+
+```powershell
+cd backend
+# (Optional, only if using MongoDB Atlas instead of localhost:27017)
+# $env:MONGO_URI="mongodb+srv://<username>:<password>@<cluster>/plagshield"
+mvn -DskipTests spring-boot:run
+```
+
+Wait until you see `Started PlagShieldApplication` on port `8082`.
+
+#### Terminal 3 — Start React Frontend (Port `5173`)
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Wait until Vite prints `Local: http://localhost:5173/`.
+
+---
+
+### Option B: One-Click PowerShell Script (Windows)
+
+You can launch all three services at once using `start-all.ps1`:
+
+```powershell
+.\start-all.ps1
+```
+
+> **Important before running `start-all.ps1` or `restart-backend.ps1`:**  
+> Both scripts currently reference a local Maven executable path (`C:\Users\shiva\maven\maven-3.9.15\bin\mvn.cmd`). If Maven is installed at a different location or available on your system `PATH`, update that command in `start-all.ps1` (and `restart-backend.ps1`) to `mvn` or your local `mvn.cmd` path.
+
+To restart only the Spring Boot backend without stopping the frontend or CodeBERT service:
+
+```powershell
+.\restart-backend.ps1
+```
+
+---
+
+## 6. Verification & Health Checks
+
+Once all services are running, verify each endpoint:
+
+1. **AI / ML Service Health:** Open `http://localhost:8090/health`  
+   Expected JSON:
+   ```json
+   {
+     "status": "ok",
+     "engine": "codebert",
+     "ml_classifier": "ready",
+     "anomaly_detector": "ready"
+   }
+   ```
+   *(If offline, `"engine"` will report `"hash-fallback"`. Pre-trained models are loaded from `codebert-service/model.joblib` and `codebert-service/isolation_model.joblib`, and automatically trained if missing.)*
+
+2. **Backend API Check:** Open `http://localhost:8082/api/analysis/history`  
+   Expected: HTTP `200 OK` returning `[]` or a JSON list of past batches.
+
+3. **Frontend Dashboard:** Open `http://localhost:5173/`  
+   Expected: PlagShield landing page loads cleanly.
+
+---
+
+## 7. Running Your First Plagiarism Analysis
+
+1. Open `http://localhost:5173/` and navigate to **Login / Register** (`/login`).
+2. Create an account (credentials are stored in MongoDB with BCrypt hashing and authenticated via JWT).
+3. Go to **New Analysis** (`/analysis/new`).
+4. Upload sample code files (for a quick test, select the files inside the `test_files/` or `test_files_2/` folder, or a `.zip` archive of submissions).
+5. Click **Start Analysis** and wait for the batch status to change from `PROCESSING` to `COMPLETED`.
+6. Explore the results across:
+   - **Results & Heatmap** (`/analyses/<id>/results`)
+   - **Collusion Rings** (`/analyses/<id>/rings`)
+   - **Suspicious Pairs** (`/analyses/<id>/pairs`)
+   - **Side-by-Side Diff & AI Explanation** (`/analyses/<id>/compare`)
+   - **Evaluation Metrics** (`/evaluation`) and **PDF Export**
+
+---
+
+## 8. Troubleshooting
+
+| Issue | Cause & Fix |
+| :--- | :--- |
+| **`ModuleNotFoundError` in `codebert-service`** | Activate `.venv` and install missing packages: `pip install python-dotenv scikit-learn groq joblib`. |
+| **MongoDB connection refused on `:27017`** | Start the local MongoDB service (`net start MongoDB` on Windows) or set a valid `MONGO_URI` for MongoDB Atlas. |
+| **Port `8082`, `8090`, or `5173` already in use** | Stop the existing process using that port, or run `start-all.ps1` which cleans up stale listeners automatically. |
+| **Backend fails with `Unsupported class file major version` or Maven Java error** | Verify `java -version` is **Java 17** and set `$env:JAVA_HOME` to your JDK 17 installation directory. |
+| **Vite `EPERM` lock error on Windows** | Delete `frontend/node_modules/.vite` and re-run `npm run dev`. |
+| **Batch finishes as `COMPLETED_WITH_WARNINGS`** | The Spring backend could not reach `http://localhost:8090`; it completed using local token + structural analysis. Start `codebert-service` and re-run. |
+| **Logged out / `401 Unauthorized` after restarting backend** | `JwtUtil` generates a fresh signing key on every backend restart, invalidating old tokens. Log out and sign in again. |
+| **LLM translation analysis returns `GROQ_API_KEY not configured`** | Add a valid `GROQ_API_KEY` to `codebert-service/.env` and restart `python app.py`. |

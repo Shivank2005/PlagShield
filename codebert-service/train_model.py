@@ -49,6 +49,19 @@ def build_synthetic_dataset() -> tuple[np.ndarray, np.ndarray]:
         [0, 60, 96, 0, "python-python", 1],
         [10, 75, 95, 0, "java-java", 1],
 
+        # Heavy obfuscation on short snippets (LeetCode style): token drops heavily, struct/semantic very high
+        # Duplicated to force the model to weigh Semantic >= 98 as a very strong plagiarism indicator
+        [15, 95, 99, 0, "python-python", 1],
+        [15, 95, 99, 0, "python-python", 1],
+        [20, 92, 98, 0, "python-python", 1],
+        [20, 92, 98, 0, "python-python", 1],
+        [10, 94, 99, 0, "java-java", 1],
+        [10, 94, 99, 0, "java-java", 1],
+        [5, 96, 100, 0, "js-js", 1],
+        [5, 96, 100, 0, "js-js", 1],
+        [25, 90, 100, 0, "python-python", 1],
+        [25, 90, 100, 0, "python-python", 1],
+
         # Reformatted copies: token stays high, struct changes slightly
         [85, 75, 97, 0, "java-java", 1],
         [90, 80, 98, 0, "python-python", 1],
@@ -80,6 +93,24 @@ def build_synthetic_dataset() -> tuple[np.ndarray, np.ndarray]:
         [0, 45, 72, 0, "python-python", 0],
         [5, 60, 77, 0, "java-java", 0],
         [0, 35, 68, 0, "java-java", 0],
+
+        # High semantic CodeBERT false positives on short snippets
+        # If Token and Struct are very low, it's just CodeBERT conflating short files
+        [5, 20, 96, 0, "python-python", 0],
+        [0, 15, 98, 0, "python-python", 0],
+        [10, 25, 94, 0, "python-python", 0],
+        [5, 30, 97, 0, "java-java", 0],
+        [0, 10, 99, 0, "js-js", 0],
+
+        # High structural similarity but different problems (e.g. LeetCode solutions)
+        # Both are short Python files with class->def->loop, so AST edit distance is tiny
+        # but Token overlap is very low. CodeBERT also gives them 95%+
+        [15, 85, 90, 0, "python-python", 0],
+        [10, 90, 88, 0, "python-python", 0],
+        [20, 80, 92, 0, "python-python", 0],
+        [30, 95, 95, 0, "python-python", 0],
+        [5, 88, 93, 0, "java-java", 0],
+        [25, 82, 95, 0, "js-js", 0],
 
         # High semantic false positives (e.g. QuickSort vs MergeSort)
         [0, 75, 92, 0, "java-java", 0],

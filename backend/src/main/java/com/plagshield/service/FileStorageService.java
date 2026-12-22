@@ -1,6 +1,8 @@
 package com.plagshield.service;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,13 +16,42 @@ import java.util.zip.ZipInputStream;
 @Service
 public class FileStorageService {
 
-    private final Path root = Paths.get("storage");
+    private final Path root;
 
-    public FileStorageService() {
+    public FileStorageService(@Value("${file.upload-dir:storage}") String uploadDir) {
+        this.root = Paths.get(uploadDir).toAbsolutePath().normalize();
         try {
             Files.createDirectories(root);
         } catch (IOException e) {
             throw new RuntimeException("Could not initialize storage folder", e);
+        }
+    }
+
+    public Path getRoot() {
+        return root;
+    }
+
+    /**
+     * Deletes a batch's upload folder from disk. Only folders inside the
+     * storage root are deleted, so a bad storagePath can never remove
+     * anything else on the machine.
+     */
+    public boolean deleteBatchFolder(String storagePath) {
+        if (storagePath == null || storagePath.isBlank()) {
+            return false;
+        }
+        Path batchPath = Paths.get(storagePath).toAbsolutePath().normalize();
+        if (!batchPath.startsWith(root) || batchPath.equals(root)) {
+            return false;
+        }
+        try {
+            if (Files.exists(batchPath)) {
+                FileUtils.deleteDirectory(batchPath.toFile());
+            }
+            return true;
+        } catch (IOException e) {
+            System.err.println("Could not delete batch folder " + batchPath + ": " + e.getMessage());
+            return false;
         }
     }
 

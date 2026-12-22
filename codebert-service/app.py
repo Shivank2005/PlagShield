@@ -4,6 +4,7 @@ import difflib
 import hashlib
 import math
 import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -11,13 +12,10 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
+from joblib import load
 from pydantic import BaseModel, Field
 
 load_dotenv()
-from sklearn.pipeline import Pipeline
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.ensemble import RandomForestClassifier
 
 try:
     from sentence_transformers import SentenceTransformer
@@ -154,191 +152,80 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "engine": "codebert" if model else "hash-fallback",
-        "ml_classifier": "ready" if _ml_model else "unavailable"
+        "ml_classifier": "ready" if _ml_model is not None else "unavailable",
+        "anomaly_detector": "ready" if _iso_model is not None else "unavailable",
     }
 
 
-# ── Machine Learning Classifier ──
-_ml_model: RandomForestClassifier | None = None
+# ── Machine Learning Classifier & Anomaly Detector ──
+_BASE_DIR = Path(__file__).resolve().parent
+_MODEL_PATH = _BASE_DIR / "model.joblib"
+_ISO_MODEL_PATH = _BASE_DIR / "isolation_model.joblib"
 
-def _train_ml_model() -> RandomForestClassifier:
-    global _ml_model
-    if _ml_model is not None:
-        return _ml_model
-        
-    # Generate synthetic training data
-    # X = [tokenScore, structuralScore, semanticScore]
-    # y = [0 (safe), 1 (plagiarism)]
-    
-    import random
-    
-    # Build a labeled evaluation/training dataset containing real edge cases
-    # Columns: [Token, Struct, Semantic, isCross, LangPair, Label]
-    base_data = [
-        # ===== PLAGIARISM (Label = 1) =====
-        
-        # Exact Copies: all three scores very high
-        [100, 100, 100, 0, "java-java", 1],
-        [95, 98, 99, 0, "java-java", 1],
-        [97, 95, 98, 0, "python-python", 1],
-        
-        # Variable-renamed copies (Obfuscation): token drops, struct/semantic stay high
-        [0, 65, 98, 0, "java-java", 1],
-        [5, 70, 97, 0, "java-java", 1],
-        [0, 60, 96, 0, "python-python", 1],
-        [10, 75, 95, 0, "java-java", 1],
-        
-        # Heavy obfuscation on short snippets (LeetCode style): token drops heavily, struct/semantic very high
-        # Duplicated to force the model to weigh Semantic >= 98 as a very strong plagiarism indicator
-        [15, 95, 99, 0, "python-python", 1],
-        [15, 95, 99, 0, "python-python", 1],
-        [20, 92, 98, 0, "python-python", 1],
-        [20, 92, 98, 0, "python-python", 1],
-        [10, 94, 99, 0, "java-java", 1],
-        [10, 94, 99, 0, "java-java", 1],
-        [5, 96, 100, 0, "js-js", 1],
-        [5, 96, 100, 0, "js-js", 1],
-        [25, 90, 100, 0, "python-python", 1],
-        [25, 90, 100, 0, "python-python", 1],
-        
-        # Reformatted copies: token stays high, struct changes slightly
-        [85, 75, 97, 0, "java-java", 1],
-        [90, 80, 98, 0, "python-python", 1],
-        
-        # Logic-preserving rewrites (same algorithm, different style)
-        [30, 50, 95, 0, "java-java", 1],
-        [20, 45, 93, 0, "python-python", 1],
-        
-        # Cross-language translations (Token/Struct low, Semantic high)
-        [0, 30, 85, 1, "java-python", 1],
-        [5, 40, 88, 1, "java-python", 1],
-        [0, 35, 82, 1, "java-python", 1],
-        [10, 50, 90, 1, "java-python", 1],
-        
-        # ===== SAFE (Label = 0) =====
-        
-        # Completely unrelated programs (all scores low)
-        [0, 10, 20, 0, "java-java", 0],
-        [0, 15, 30, 0, "java-java", 0],
-        [5, 5, 15, 0, "python-python", 0],
-        [0, 20, 25, 1, "java-python", 0],
-        
-        # Structural false positive trap: same-language, different purpose
-        # With [0.95, 1.0] cosine mapping, unrelated Java files produce
-        # semantic scores in the 65-80% range, NOT 85-95%.
-        [0, 40, 78, 0, "java-java", 0],
-        [0, 50, 75, 0, "java-java", 0],
-        [0, 70, 80, 0, "java-java", 0],
-        [0, 45, 72, 0, "python-python", 0],
-        [5, 60, 77, 0, "java-java", 0],
-        [0, 35, 68, 0, "java-java", 0],
-        
-        # High semantic CodeBERT false positives on short snippets
-        # If Token and Struct are very low, it's just CodeBERT conflating short files
-        [5, 20, 96, 0, "python-python", 0],
-        [0, 15, 98, 0, "python-python", 0],
-        [10, 25, 94, 0, "python-python", 0],
-        [5, 30, 97, 0, "java-java", 0],
-        [0, 10, 99, 0, "js-js", 0],
-        
-        # High structural similarity but different problems (e.g. LeetCode solutions)
-        # Both are short Python files with class->def->loop, so AST edit distance is tiny
-        # but Token overlap is very low. CodeBERT also gives them 95%+
-        [15, 85, 90, 0, "python-python", 0],
-        [10, 90, 88, 0, "python-python", 0],
-        [20, 80, 92, 0, "python-python", 0],
-        [30, 95, 95, 0, "python-python", 0],
-        [5, 88, 93, 0, "java-java", 0],
-        [25, 82, 95, 0, "js-js", 0],
-        
-        # Template/boilerplate-heavy submissions
-        [40, 60, 50, 0, "java-java", 0],
-        [35, 55, 55, 0, "java-java", 0],
-        [30, 50, 45, 0, "python-python", 0],
-        
-        # Different implementations of the same problem (not plagiarism)
-        # Moderate struct (same problem = similar flow), moderate semantic, low token
-        [0, 50, 70, 0, "java-java", 0],
-        [10, 55, 75, 0, "java-java", 0],
-        [5, 45, 65, 0, "python-python", 0],
-        [0, 50, 72, 0, "js-js", 0],
-        [5, 55, 68, 0, "cpp-cpp", 0],
-        
-        # Unrelated cross-language pairs
-        [0, 10, 30, 1, "java-python", 0],
-        [0, 20, 40, 1, "java-python", 0],
-        [5, 15, 35, 1, "java-python", 0],
-        [0, 15, 25, 1, "cpp-python", 0],
-        [0, 10, 30, 1, "java-js", 0],
-        
-        # Additional language-diverse plagiarism cases
-        [95, 97, 99, 0, "js-js", 1],
-        [90, 95, 98, 0, "cpp-cpp", 1],
-        [0, 60, 96, 0, "js-js", 1],       # Obfuscated JS
-        [0, 55, 94, 0, "cpp-cpp", 1],     # Obfuscated C++
-        [0, 35, 83, 1, "java-js", 1],     # Cross-lang Java->JS
-        [0, 30, 80, 1, "cpp-python", 1],  # Cross-lang C++->Python
-        [5, 40, 85, 1, "go-python", 1],   # Cross-lang Go->Python
-    ]
+_ml_model: Any = None
+_iso_model: Any = None
 
-    # Supplement with synthetic jitter to expand into a continuous model
-    expanded_data = []
-    random.seed(42)
-    for row in base_data:
-        t_base, s_base, c_base, is_cross, pair, label = row
-        for _ in range(150):  # ~5000+ total points
-            t = np.clip(random.gauss(t_base, 8.0), 0, 100)
-            s = np.clip(random.gauss(s_base, 8.0), 0, 100)
-            # Tight semantic jitter to prevent false-positive/plagiarism overlap
-            c = np.clip(random.gauss(c_base, 3.0), 0, 100)
-            expanded_data.append([t, s, c, is_cross, pair, label])
 
-    # Convert to numpy array. dtype=object because we have mixed types (float and str)
-    dataset = np.array(expanded_data, dtype=object)
-    X_train = dataset[:, :-1]
-    y_train = dataset[:, -1].astype(int)
+def _load_ml_models() -> tuple[Any, Any]:
+    global _ml_model, _iso_model
+    if _ml_model is not None and _iso_model is not None:
+        return _ml_model, _iso_model
 
-    preprocessor = ColumnTransformer(
-        transformers=[
-            ('num', 'passthrough', [0, 1, 2, 3]),
-            ('cat', OneHotEncoder(handle_unknown='ignore'), [4])
-        ])
+    needs_train = not _MODEL_PATH.exists() or not _ISO_MODEL_PATH.exists()
 
-    pipeline = Pipeline([
-        ('preprocessor', preprocessor),
-        ('classifier', RandomForestClassifier(n_estimators=100, max_depth=8, random_state=42))
-    ])
+    if not needs_train:
+        try:
+            _ml_model = load(_MODEL_PATH)
+            _iso_model = load(_ISO_MODEL_PATH)
+            return _ml_model, _iso_model
+        except Exception as exc:
+            print(f"Warning: failed to load saved joblib models ({exc}); retraining...")
+            needs_train = True
 
-    pipeline.fit(X_train, y_train)
-    _ml_model = pipeline
-    return _ml_model
+    if needs_train:
+        import train_model
 
-# Train it immediately on startup
-_train_ml_model()
+        X, y, groups = train_model.build_synthetic_dataset()
+        train_model.train_and_save(X, y, groups, str(_MODEL_PATH))
+        _ml_model = load(_MODEL_PATH)
+        _iso_model = load(_ISO_MODEL_PATH)
+
+    return _ml_model, _iso_model
+
+
+# Load pre-trained models immediately on startup
+_load_ml_models()
+
 
 @app.post("/api/ml/predict")
-def ml_predict(payload: MLPredictRequest) -> dict[str, float]:
-    clf = _train_ml_model()
-    
+def ml_predict(payload: MLPredictRequest) -> dict[str, Any]:
+    clf, iso_clf = _load_ml_models()
+
     X = np.array([[
-        payload.tokenScore, 
-        payload.structuralScore, 
-        payload.semanticScore, 
-        payload.isCrossLanguage, 
-        payload.languagePair
+        payload.tokenScore,
+        payload.structuralScore,
+        payload.semanticScore,
+        payload.isCrossLanguage,
+        payload.languagePair,
     ]], dtype=object)
-    
+
     # Get probability of class 1 (plagiarism)
-    prob = clf.predict_proba(X)[0][1]
-    
+    prob = float(clf.predict_proba(X)[0][1])
+
     # Confidence is how far the probability is from 0.5
     confidence = abs(prob - 0.5) * 2.0 * 100.0
-    
+
     # Convert to percentage
-    score = float(prob) * 100.0
+    score = prob * 100.0
+
+    is_anomaly = False
+    if iso_clf is not None:
+        is_anomaly = bool(iso_clf.predict(X)[0] == -1)
+
     return {
         "riskScore": round(score, 2),
-        "confidence": round(confidence, 2)
+        "confidence": round(confidence, 2),
+        "isAnomaly": is_anomaly,
     }
 
 

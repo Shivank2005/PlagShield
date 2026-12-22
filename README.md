@@ -133,52 +133,55 @@ Generates:
 # Tech Stack
 
 ## Frontend
-- React.js
-- D3.js
-- HTML
-- CSS
-- JavaScript
+- React 19 & Vite
+- Tailwind CSS
+- `react-force-graph-2d` (D3 force-directed similarity graphs)
+- Recharts & `react-diff-viewer-continued`
+- jsPDF / html2pdf.js (PDF report export)
 
-## Backend
-- Python
-- Flask / FastAPI
+## Backend API
+- Java 17
+- Spring Boot 3.2.4
+- Spring Security (Stateless JWT + BCrypt)
+- Spring WebSocket (STOMP / SockJS)
 
-## AI & Machine Learning
-- CodeBERT
-- Transformers
-- Scikit-learn
+## AI & Machine Learning Service
+- Python 3.10+ & FastAPI (Uvicorn)
+- CodeBERT (`microsoft/codebert-base` via `sentence-transformers`)
+- Scikit-learn (`RandomForestClassifier` & `IsolationForest` via `joblib`)
+- Groq SDK (optional LLM cross-language translation explanations)
 
-## Database
-- MongoDB / MySQL
+## Database & Storage
+- MongoDB (Local or MongoDB Atlas via Spring Data MongoDB)
+- Local batch submission storage (`backend/storage/`)
 
 ## Tools & Frameworks
-- JPlag
-- Git & GitHub
+- Greedy String Tiling (JPlag-style token analysis)
+- Maven 3.9+ & Git / GitHub
 
 ---
 # Installation
+
+> For detailed environment variables, MongoDB Atlas setup, and troubleshooting, see [Instruction.txt](Instruction.txt).
 
 ## Prerequisites
 
 Make sure the following tools are installed on your system:
 
 - Git
+- Java 17 (JDK)
+- Apache Maven 3.9+
 - Python 3.10 or newer
 - Node.js 20 or newer (npm included)
-- Windows PowerShell
-
-### Optional (Only for Spring Backend)
-
-- Java 17
-- Maven 3.9+
+- MongoDB (Local Server on port `27017` or MongoDB Atlas)
 
 ---
 
 ## 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Shivank2005/Code_Plagarism.git
-cd Code_Plagarism
+git clone https://github.com/Shivank2005/PlagShield.git
+cd PlagShield
 ```
 
 ---
@@ -201,8 +204,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ## 3. Install Python Dependencies
 
 ```bash
-pip install -r requirements.txt
-pip install flask flask-cors
+pip install -r codebert-service/requirements.txt
 ```
 
 ---
@@ -225,9 +227,9 @@ cd ..
 
 This starts:
 
-- CodeBERT Service → Port `8090`
-- Backend API → Port `8082`
-- Frontend → Port `5173`
+- CodeBERT / ML Service → Port `8090`
+- Spring Boot Backend API → Port `8082`
+- React Frontend → Port `5173`
 
 Open in browser:
 
@@ -241,7 +243,7 @@ http://localhost:5173/
 
 If you prefer running services separately:
 
-## Terminal 1 — CodeBERT Service
+## Terminal 1 — CodeBERT / ML Service
 
 ```bash
 cd codebert-service
@@ -250,16 +252,16 @@ python app.py
 
 ---
 
-## Terminal 2 — Backend API
+## Terminal 2 — Spring Boot Backend API
 
 ```bash
 cd backend
-mvn spring-boot:run
+mvn -DskipTests spring-boot:run
 ```
 
 ---
 
-## Terminal 3 — Frontend
+## Terminal 3 — React Frontend
 
 ```bash
 cd frontend
@@ -276,16 +278,16 @@ npm run dev
 http://localhost:5173/
 ```
 
-## Backend Health
+## Backend API
 
 ```text
-http://localhost:8082/health
+http://localhost:8082/api/analysis/history
 ```
 
-## CodeBERT Service
+## CodeBERT / ML Service
 
 ```text
-http://localhost:8090/
+http://localhost:8090/health
 ```
 ---
 

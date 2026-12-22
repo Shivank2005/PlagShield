@@ -46,6 +46,9 @@ public class AnalysisController {
     @Autowired
     private com.plagshield.service.LanguageConfigService languageConfigService;
 
+    @Autowired
+    private com.plagshield.service.FileStorageService fileStorageService;
+
     @PostMapping("/{batchId}/evaluate")
     public ResponseEntity<?> evaluateBatch(@PathVariable String batchId, @RequestBody Map<String, Object> payload) {
         return batchRepository.findById(batchId)
@@ -155,11 +158,21 @@ public class AnalysisController {
 
     @DeleteMapping("/history")
     public ResponseEntity<?> clearHistory() {
+        // Delete each batch's uploaded files from disk before removing the records,
+        // otherwise the storage folder keeps growing forever.
+        int foldersDeleted = 0;
+        for (AnalysisBatch batch : batchRepository.findAll()) {
+            if (fileStorageService.deleteBatchFolder(batch.getStoragePath())) {
+                foldersDeleted++;
+            }
+        }
         // Clear all plagiarism results
         resultRepository.deleteAll();
         // Clear all analysis batches
         batchRepository.deleteAll();
-        return ResponseEntity.ok(Map.of("message", "History cleared"));
+        return ResponseEntity.ok(Map.of(
+                "message", "History cleared",
+                "foldersDeleted", foldersDeleted));
     }
 
     private boolean isLikelyCodeFile(Path path) {

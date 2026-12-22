@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { usePlagShield } from '../../hooks/PlagShieldContext';
 import { useNavigate } from 'react-router-dom';
-import { Activity, LayoutGrid, Network, Users, Download, CheckCircle2, AlertTriangle, ShieldAlert, FileCode2 } from 'lucide-react';
+import { Activity, LayoutGrid, Network, Users, Download, CheckCircle2, AlertTriangle, ShieldAlert, FileCode2, TrendingUp, Brain, GitMerge } from 'lucide-react';
 import SimilarityHeatmap from '../../components/SimilarityHeatmap';
 import GraphView from '../../components/views/GraphView';
 import AnalyticsDashboard from '../../components/views/AnalyticsDashboard';
+import PdfReport from '../../components/views/PdfReport';
 
 export default function ResultsPage() {
   let ctx;
@@ -31,10 +32,35 @@ export default function ResultsPage() {
     isSemanticLoading,
     normalizedRings = [],
     getPairScore,
-    activeBatch
+    activeBatch,
+    batchFiles = []
   } = ctx;
 
   const navigate = useNavigate();
+  const pdfRef = useRef(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (!pdfRef.current) return;
+    setIsExporting(true);
+    try {
+      const html2pdf = (await import('html2pdf.js')).default;
+      const element = pdfRef.current;
+      const opt = {
+        margin: [10, 10, 10, 10],
+        filename: `PlagShield_Report_${activeBatch ? activeBatch.substring(0, 8) : 'analysis'}_${new Date().toISOString().split('T')[0]}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      };
+      await html2pdf().set(opt).from(element).save();
+    } catch (err) {
+      console.error('PDF export failed:', err);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (!results) {
     return (
@@ -48,6 +74,20 @@ export default function ResultsPage() {
 
   const students = results?.students || [];
   const tiles = Array.isArray(summaryTiles) ? summaryTiles : [];
+
+  // Extended analytics for the narrative breakdown
+  const totalRings = normalizedRings?.length || 0;
+  const filesInRings = new Set();
+  normalizedRings?.forEach(r => r.nodes?.forEach(n => filesInRings.add(n.id || n)));
+  const ringFilesCount = filesInRings.size;
+
+  const allScores = results?.detailedResults?.map(r => r.similarityScore) || [];
+  const maxScore = allScores.length > 0 ? Math.max(...allScores) : 0;
+  
+  const highRiskScores = allScores.filter(s => s >= riskThreshold);
+  const avgHighRiskScore = highRiskScores.length > 0
+    ? (highRiskScores.reduce((a, b) => a + b, 0) / highRiskScores.length).toFixed(1)
+    : 0;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 print:space-y-6 print:bg-white print:text-black">
@@ -76,11 +116,15 @@ export default function ResultsPage() {
         </div>
         <div className="flex items-center gap-3">
           <button 
-            onClick={() => window.print()}
-            className="btn-secondary py-2 px-4 text-sm font-medium flex items-center gap-2"
+            onClick={handleExportPdf}
+            disabled={isExporting}
+            className="btn-secondary py-2 px-4 text-sm font-medium flex items-center gap-2 disabled:opacity-50"
           >
-            <Download size={16} />
-            Export PDF
+            {isExporting ? (
+              <><Activity size={16} className="animate-spin" /> Generating...</>
+            ) : (
+              <><Download size={16} /> Export PDF</>
+            )}
           </button>
         </div>
       </div>
@@ -130,6 +174,28 @@ export default function ResultsPage() {
             <CheckCircle2 className="text-[var(--success)] shrink-0 mt-0.5" size={18} />
             <span className="text-sm text-[var(--text-secondary)]">
               <strong className="text-[var(--success)]">Safe Submissions:</strong> <strong className="text-[var(--text-primary)]">{fileStats.safe} files</strong> ({Math.round((fileStats.safe / (fileStats.total || 1)) * 100)}%) were found to be completely independent with no significant similarities to peers.
+            </span>
+          </li>
+          {maxScore > 0 && (
+            <li className="flex items-start gap-3">
+              <TrendingUp className="text-[var(--accent)] shrink-0 mt-0.5" size={18} />
+              <span className="text-sm text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">Peak Similarity:</strong> The highest risk score detected in this batch is <strong className="text-[var(--accent)]">{maxScore.toFixed(1)}%</strong>. {avgHighRiskScore > 0 ? `The average score among flagged files is ${avgHighRiskScore}%.` : ''}
+              </span>
+            </li>
+          )}
+          {totalRings > 0 && (
+            <li className="flex items-start gap-3">
+              <GitMerge className="text-[var(--warning)] shrink-0 mt-0.5" size={18} />
+              <span className="text-sm text-[var(--text-secondary)]">
+                <strong className="text-[var(--warning)]">Network Clustering:</strong> Detected <strong className="text-[var(--text-primary)]">{totalRings} distinct plagiarism rings</strong> involving a total of <strong className="text-[var(--text-primary)]">{ringFilesCount} files</strong>. This indicates organized collaboration or shared source material across multiple students.
+              </span>
+            </li>
+          )}
+          <li className="flex items-start gap-3">
+            <Brain className="text-indigo-500 shrink-0 mt-0.5" size={18} />
+            <span className="text-sm text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-primary)]">Advanced Evaluation:</strong> Predictions were backed by <strong className="text-[var(--text-primary)]">CodeBERT Semantic Analysis</strong>, structural AST comparisons, and lexical token overlaps, ensuring resistance against obfuscation and variable renaming.
             </span>
           </li>
         </ul>
@@ -195,6 +261,19 @@ export default function ResultsPage() {
             <GraphView semanticResults={semanticResults} isSemanticLoading={isSemanticLoading} />
           </div>
         </section>
+      </div>
+
+      {/* Hidden PDF Report - rendered off-screen for html2pdf.js to capture */}
+      <div style={{ position: 'absolute', left: '-9999px', top: 0, width: '900px' }}>
+        <PdfReport
+          ref={pdfRef}
+          results={results}
+          fileStats={fileStats}
+          normalizedRings={normalizedRings}
+          riskThreshold={riskThreshold}
+          activeBatch={activeBatch}
+          batchFiles={batchFiles}
+        />
       </div>
     </div>
   );
